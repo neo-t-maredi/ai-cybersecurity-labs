@@ -29,6 +29,8 @@ def test_split_is_reproducible():
     first_split = split_records(records)
     second_split = split_records(records)
 
+    assert first_split == second_split
+
 def test_split_preserves_class_proportions():
     records = [
         ("ham", f"Message {i}") for i in range(15)
