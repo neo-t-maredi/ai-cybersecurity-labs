@@ -71,3 +71,14 @@ Full audit write-up: TODO: link to audit document
 ## Limitations
 
 The dataset is historical SMS traffic and does not represent current phishing campaigns or email. Removing exact duplicates does not catch near-duplicates or messages built from the same campaign template. A single train/test split gives a limited estimate of performance.
+
+## Baseline result
+
+Run `python src/train_baseline.py` from this directory to reproduce the result.
+
+TF-IDF with Multinomial Naive Bayes caught 82 of 131 spam messages
+(62.6% recall) and missed 49. It flagged none of the 904 legitimate
+messages, giving 100% spam precision on this test split.
+
+One missed message asked the recipient to reply “WILD” and listed a
+150p charge. One correctly flagged message repeated “£350 award” twice.
