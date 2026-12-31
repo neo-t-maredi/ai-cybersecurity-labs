@@ -1,82 +1,53 @@
-# ai-cybersecurity-labs
-Reproducible experiments in AI-driven cybersecurity, threat detection, classification and model eval
+# AI Cybersecurity Labs
 
+![Industrial steelwork and orange SMS icon on the cover of Neo Maredi's first lab](assets/ai-cybersecurity-labs.jpg)
 
-# Lab 01: SMS Spam Classification
+## Lab 01 · SMS spam classification
 
-Baseline spam classification on the UCI SMS Spam Collection. The dataset audit is complete. The first TF-IDF and Multinomial Naive Bayes baseline is evaluated below.
+How many legitimate messages would a filter flag to catch more spam?
 
-## Status
+On the same 1,035 test messages, Logistic Regression caught **16 more spam texts** than Multinomial Naive Bayes and flagged **4 more legitimate texts**. I would use Logistic Regression to queue messages for review. Automatically hiding them could cost someone an important call.
 
-- [x] Dataset audit
-- [x] Resolve row-count discrepancy (see below)
-- [x] TF-IDF and Multinomial Naive Bayes baseline
-- [ ] Compare Logistic Regression on the same split
-- [ ] Error analysis of false positives and false negatives
+| Model | Spam caught | Spam missed | Ham flagged | Ham passed | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Multinomial Naive Bayes | 82 | 49 | 0 | 904 | 100.0% | 62.6% | 0.770 |
+| Logistic Regression | 98 | 33 | 4 | 900 | 96.1% | 74.8% | 0.841 |
 
-## Dataset
+Precision, recall and F1 treat spam as positive. Always predicting `ham` would score 87.3% accuracy on this split while missing all 131 spam messages.
 
-SMS Spam Collection, UCI Machine Learning Repository:
-https://archive.ics.uci.edu/dataset/228/sms+spam+collection
+### What the models missed
 
-Each record is a label (`ham` or `spam`) and the message text, tab-separated. The raw file is not committed to this repository. Download it from UCI and place it at:
+- **20 gains and 4 losses.** Logistic Regression caught 20 spam messages that Naive Bayes missed, including a request to call a number to collect a message. Naive Bayes alone caught four, including a paid quiz offering a DVD player.
+- **29 shared misses.** Both passed a message asking for a reply of “WILD” despite a 150p charge. A price in a message does not guarantee detection.
+- **4 false alarms.** In two of the legitimate texts that Logistic Regression flagged, “free” meant available to take a call. The word-level features record “free” and “call” without the phrase that connects them.
 
-```
-labs/01-spam-classification/data/SMSSpamCollection
-```
+In a separate check, both models labelled a giveaway message asking the recipient to sign in to claim money as `ham`. The example stayed outside the UCI dataset and the reported metrics. A prediction of `ham` does not verify a sender or a link.
 
-Citation: Almeida, T. A., Gómez Hidalgo, J. M., and Yamakami, A. (2011). Contributions to the Study of SMS Spam Filtering: New Collection and Results. Proceedings of the 2011 ACM Symposium on Document Engineering.
+### Reproduce the comparison
 
-## Setup
+Use Python 3.12 from the repository root. Download the [UCI SMS Spam Collection](https://archive.ics.uci.edu/dataset/228/sms+spam+collection) and extract `SMSSpamCollection` to `labs/01-spam-classification/data/`. Git ignores that directory.
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-## Running the audit
-
-From the repository root:
+For a new environment, run `python -m venv .venv`. Activate it with `source .venv/bin/activate` on Linux or `.\.venv\Scripts\Activate.ps1` in PowerShell. Then run
 
 ```bash
+python -m pip install -r requirements.txt
+python -m pytest -q
 python labs/01-spam-classification/src/audit_dataset.py
+python labs/01-spam-classification/src/train_baseline.py
 ```
 
-The script reads the raw file without modifying it and reports class counts, missing values, invalid labels, duplicates and conflicting labels.
+The tests use small fixtures and run without the UCI file. The audit and training commands need the dataset. Add `--examples` to the training command to print one raw test message per error group. Some contain explicit language.
 
-## Audit summary
+To check a new message, save it as a UTF-8 text file inside the ignored data folder. This command prints the two labels without echoing the message or changing the benchmark.
 
-| Metric | Result |
-|---|---:|
-| Messages parsed | 5,574 |
-| Ham | 4,827 (86.6%) |
-| Spam | 747 |
-| Unique messages | 5,171 |
-| Redundant duplicate rows | 403 |
-| Conflicting labels | 0 |
+```bash
+python labs/01-spam-classification/src/train_baseline.py --message-file labs/01-spam-classification/data/sample.txt
+```
 
-The line-based parser preserves literal quotation marks and recovers the two ham messages missing from the initial audit. [Full dataset audit](labs/01-spam-classification/DATASET_AUDIT.md)
+### Method and limits
 
-## Planned method
+The [dataset audit](labs/01-spam-classification/DATASET_AUDIT.md) counted 5,574 records and 403 redundant rows. Removing exact duplicates left 5,171 distinct texts. A stratified 80/20 split with seed 42 put 4,136 messages in training and 1,035 in testing. Both classifiers used the same TF-IDF vocabulary and weights, learned from training texts only, with scikit-learn 1.9.1 defaults.
 
-1. Remove exact duplicate messages.
-2. Split into training and test sets with stratification. The test set uses 20% of the records with random seed 42.
-3. Fit TF-IDF on the training set only.
-4. Train Multinomial Naïve Bayes and Logistic Regression on the same split.
-5. Report precision, recall, F1 and confusion matrices. Accuracy is not the primary metric because predicting `ham` for every message scores about 86.6%.
+Similar campaign templates can still appear on both sides of the split. One random split of historical SMS data cannot establish performance on current phishing campaigns or email.
 
-## Limitations
-
-The dataset is historical SMS traffic and does not represent current phishing campaigns or email. Removing exact duplicates does not catch near-duplicates or messages built from the same campaign template. A single train/test split gives a limited estimate of performance.
-
-## Baseline result
-
-From the repository root, run `python labs/01-spam-classification/src/train_baseline.py` to reproduce the result.
-
-TF-IDF with Multinomial Naive Bayes caught 82 of 131 spam messages
-(62.6% recall) and missed 49. It flagged none of the 904 legitimate
-messages, giving 100% spam precision on this test split.
-
-One missed message asked the recipient to reply “WILD” and listed a
-150p charge. One correctly flagged message repeated “£350 award” twice.
+**Source** · Almeida, T. A., Gómez Hidalgo, J. M., and Yamakami, A. (2011). *Contributions to the Study of SMS Spam Filtering: New Collection and Results*. ACM Symposium on Document Engineering.
